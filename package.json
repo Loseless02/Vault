@@ -1,12 +1,48 @@
 {
-  "name": "clipvault",
+  "name": "clip-vault",
   "productName": "ClipVault",
-  "version": "1.0.0",
-  "description": "Cross-platform clipboard history that captures everything you copy — text, links, images, files and folders — and keeps it for 24 hours, a week or a month.",
-  "main": "src/main/main.js",
-  "author": "",
+  "version": "1.2.0",
+  "description": "Cross-platform clipboard history that captures everything you copy \u2014 text, links, images, files and folders \u2014 and keeps it for 24 hours, a week or a month.",
+  "keywords": [
+    "clipboard",
+    "clipboard-manager",
+    "clipboard-history",
+    "electron",
+    "cross-platform",
+    "desktop",
+    "productivity",
+    "tray"
+  ],
+  "homepage": "https://github.com/Loseless02/Vault#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Loseless02/Vault.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Loseless02/Vault/issues"
+  },
   "license": "MIT",
-  "private": true,
+  "author": "Loseless02",
+  "main": "src/main/main.js",
+  "bin": {
+    "clip-vault": "bin/clip-vault.js",
+    "clipvault": "bin/clip-vault.js"
+  },
+  "files": [
+    "src",
+    "bin",
+    "assets/icon.png",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "os": [
+    "win32",
+    "darwin",
+    "linux"
+  ],
   "scripts": {
     "start": "electron .",
     "dev": "electron . --dev",
@@ -14,7 +50,11 @@
     "dist:win": "electron-builder --win",
     "dist:mac": "electron-builder --mac",
     "dist:linux": "electron-builder --linux",
-    "pack": "electron-builder --dir"
+    "pack": "electron-builder --dir",
+    "smoke": "electron scripts/smoke.js"
+  },
+  "peerDependencies": {
+    "electron": ">=28.0.0"
   },
   "devDependencies": {
     "electron": "^33.2.0",
@@ -34,8 +74,19 @@
     ],
     "win": {
       "target": [
-        { "target": "nsis", "arch": ["x64", "arm64"] },
-        { "target": "portable", "arch": ["x64"] }
+        {
+          "target": "nsis",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
       ]
     },
     "nsis": {
@@ -46,8 +97,20 @@
     "mac": {
       "category": "public.app-category.productivity",
       "target": [
-        { "target": "dmg", "arch": ["x64", "arm64"] },
-        { "target": "zip", "arch": ["x64", "arm64"] }
+        {
+          "target": "dmg",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        }
       ],
       "extendInfo": {
         "LSUIElement": 1
@@ -56,8 +119,18 @@
     "linux": {
       "category": "Utility",
       "target": [
-        { "target": "AppImage", "arch": ["x64"] },
-        { "target": "deb", "arch": ["x64"] }
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "deb",
+          "arch": [
+            "x64"
+          ]
+        }
       ]
     }
   }

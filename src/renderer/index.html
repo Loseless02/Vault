@@ -118,13 +118,27 @@
         </div>
 
         <div class="field">
+          <label>Startup</label>
           <label class="row"><input type="checkbox" id="launchAtLogin" /><span>Start automatically at login</span></label>
+          <label class="row" id="startMinimizedRow"><input type="checkbox" id="startMinimized" /><span>Start in the background (tray only, no window)</span></label>
+          <p class="hint">Applies to installed builds. Capture begins as soon as ClipVault starts, whether or not the window is open.</p>
         </div>
 
         <div class="field">
           <label>Data</label>
           <button class="ghost-btn" id="openDataFolder">Open data folder</button>
           <p class="hint" id="dataDir"></p>
+        </div>
+
+        <div class="field">
+          <label>Updates</label>
+          <div class="update-row">
+            <button class="ghost-btn" id="checkUpdatesBtn">Check for updates</button>
+            <button class="ghost-btn accent" id="downloadUpdateBtn" hidden>Download</button>
+          </div>
+          <p class="hint" id="updateStatus"></p>
+          <label class="row"><input type="checkbox" id="checkForUpdates" /><span>Check automatically once a day</span></label>
+          <p class="hint">Asks GitHub for the latest release tag. No account, no data sent.</p>
         </div>
 
         <div class="field">

@@ -572,6 +572,43 @@ input[type='search']::-webkit-search-cancel-button {
   color: #fff;
 }
 
+.update-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.ghost-btn.accent {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.ghost-btn.accent:hover {
+  background: var(--accent);
+  color: #fff;
+}
+
+.ghost-btn[disabled] {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* A dot on the gear when a newer release exists. */
+.icon-btn.has-update {
+  position: relative;
+}
+
+.icon-btn.has-update::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
 /* ---------- toast ---------- */
 
 .toast {

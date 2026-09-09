@@ -23,6 +23,11 @@ contextBridge.exposeInMainWorld('clipvault', {
     update: (patch) => ipcRenderer.invoke('settings:update', patch),
     openDataFolder: () => ipcRenderer.invoke('data:open')
   },
+  updates: {
+    check: () => ipcRenderer.invoke('update:check'),
+    last: () => ipcRenderer.invoke('update:last'),
+    download: () => ipcRenderer.invoke('update:download')
+  },
   capture: {
     setPaused: (paused) => ipcRenderer.invoke('capture:pause', paused)
   },
@@ -32,7 +37,7 @@ contextBridge.exposeInMainWorld('clipvault', {
     quit: () => ipcRenderer.send('window:quit')
   },
   on: (channel, handler) => {
-    const allowed = ['history:changed', 'history:pruned', 'settings:changed'];
+    const allowed = ['history:changed', 'history:pruned', 'settings:changed', 'update:status'];
     if (!allowed.includes(channel)) return () => {};
     const listener = (_event, payload) => handler(payload);
     ipcRenderer.on(channel, listener);

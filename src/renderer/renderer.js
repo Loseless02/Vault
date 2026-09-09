@@ -22,10 +22,13 @@ const el = {
   dataDir: document.getElementById('dataDir'),
   versionLine: document.getElementById('versionLine'),
   openDataFolder: document.getElementById('openDataFolder'),
-  quitBtn: document.getElementById('quitBtn')
+  quitBtn: document.getElementById('quitBtn'),
+  checkUpdatesBtn: document.getElementById('checkUpdatesBtn'),
+  downloadUpdateBtn: document.getElementById('downloadUpdateBtn'),
+  updateStatus: document.getElementById('updateStatus')
 };
 
-const CHECKBOXES = ['captureText', 'captureImages', 'captureFiles', 'launchAtLogin'];
+const CHECKBOXES = ['captureText', 'captureImages', 'captureFiles', 'launchAtLogin', 'startMinimized', 'checkForUpdates'];
 const NUMBERS = ['pollInterval', 'maxItems', 'ignoreLargerThanMB'];
 
 const state = {
@@ -260,6 +263,11 @@ function applySettings(values) {
     button.classList.toggle('is-active', button.dataset.value === values.retention);
   }
   for (const key of CHECKBOXES) document.getElementById(key).checked = Boolean(values[key]);
+
+  // "Start in the background" only means anything alongside start-at-login.
+  const startMinimizedRow = document.getElementById('startMinimizedRow');
+  document.getElementById('startMinimized').disabled = !values.launchAtLogin;
+  startMinimizedRow.style.opacity = values.launchAtLogin ? '1' : '0.45';
   for (const key of NUMBERS) document.getElementById(key).value = values[key];
   document.getElementById('shortcut').value = values.globalShortcut || '';
   document.getElementById('theme').value = values.theme;
@@ -277,6 +285,33 @@ function applySettings(values) {
 async function patchSettings(patch) {
   applySettings(await api.settings.update(patch));
   await refresh();
+}
+
+/* ---------- updates ---------- */
+
+function renderUpdate(result) {
+  const version = state.settings && state.settings.version ? state.settings.version : '';
+  const hasUpdate = Boolean(result && result.status === 'update-available');
+
+  el.downloadUpdateBtn.hidden = !hasUpdate;
+  if (hasUpdate) el.downloadUpdateBtn.textContent = 'Download ' + result.latest;
+  el.settingsBtn.classList.toggle('has-update', hasUpdate);
+
+  if (!result) {
+    el.updateStatus.textContent = version ? 'ClipVault ' + version : '';
+    return;
+  }
+
+  const when = result.checkedAt ? ' · checked ' + timeAgo(result.checkedAt) : '';
+  if (result.status === 'update-available') {
+    el.updateStatus.textContent = 'Version ' + result.latest + ' is available (you have ' + version + ').';
+  } else if (result.status === 'up-to-date') {
+    el.updateStatus.textContent = 'ClipVault ' + version + ' is the latest release' + when + '.';
+  } else if (result.status === 'no-releases') {
+    el.updateStatus.textContent = 'No releases published yet' + when + '.';
+  } else {
+    el.updateStatus.textContent = 'Could not check: ' + (result.message || 'unknown error') + '.';
+  }
 }
 
 /* ---------- events ---------- */
@@ -355,6 +390,18 @@ el.clearBtn.addEventListener('click', async () => {
   toast('History cleared');
 });
 
+el.checkUpdatesBtn.addEventListener('click', async () => {
+  el.checkUpdatesBtn.disabled = true;
+  el.updateStatus.textContent = 'Checking GitHub...';
+  try {
+    renderUpdate(await api.updates.check());
+  } finally {
+    el.checkUpdatesBtn.disabled = false;
+  }
+});
+
+el.downloadUpdateBtn.addEventListener('click', () => api.updates.download());
+
 el.settingsBtn.addEventListener('click', () => { el.settingsSheet.hidden = false; });
 el.closeSettings.addEventListener('click', () => { el.settingsSheet.hidden = true; });
 el.openDataFolder.addEventListener('click', () => api.settings.openDataFolder());
@@ -395,12 +442,14 @@ document.addEventListener('keydown', (event) => {
 api.on('history:changed', () => refresh());
 api.on('history:pruned', () => refresh());
 api.on('settings:changed', (values) => applySettings(values));
+api.on('update:status', (result) => renderUpdate(result));
 
 // Timestamps are relative, so re-render every half minute to keep them honest.
 setInterval(() => { if (state.items.length) render(); }, 30000);
 
 (async function init() {
   applySettings(await api.settings.get());
+  renderUpdate(await api.updates.last());
   await refresh();
   el.search.focus();
 })();

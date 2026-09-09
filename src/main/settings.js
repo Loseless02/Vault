@@ -18,6 +18,8 @@ const DEFAULTS = {
   captureImages: true,
   captureFiles: true,
   launchAtLogin: false,
+  startMinimized: true,
+  checkForUpdates: true,
   globalShortcut: process.platform === 'darwin' ? 'Command+Shift+V' : 'Control+Shift+V',
   theme: 'system',
   ignoreLargerThanMB: 25

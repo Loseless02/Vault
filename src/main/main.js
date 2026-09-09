@@ -10,9 +10,16 @@ const {
 const { Settings } = require('./settings');
 const { Store } = require('./store');
 const { ClipboardWatcher } = require('./clipboard-watcher');
+const { shouldStartHidden, applyAutostart, HIDDEN_FLAG } = require('./autostart');
 const { drawIcon } = require('./icon');
+const { checkForUpdate, repoFromPackage } = require('./updater');
+
+const pkg = require('../../package.json');
+const REPO = repoFromPackage(pkg);
 
 const PRUNE_INTERVAL_MS = 60 * 1000;
+const UPDATE_INTERVAL_MS = 24 * 60 * 60 * 1000;
+const UPDATE_STARTUP_DELAY_MS = 8000;
 
 let settings = null;
 let store = null;
@@ -20,12 +27,18 @@ let watcher = null;
 let mainWindow = null;
 let tray = null;
 let pruneTimer = null;
+let updateTimer = null;
+let updateStartupTimer = null;
+let lastUpdateCheck = null;
 let quitting = false;
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.on('second-instance', () => showWindow());
+  app.on('second-instance', (_event, argv) => {
+    // A login-triggered relaunch of an already-running app must stay in the tray.
+    if (!argv.includes(HIDDEN_FLAG)) showWindow();
+  });
   app.whenReady().then(bootstrap);
 }
 
@@ -46,7 +59,7 @@ function bootstrap() {
   registerIpc();
   createWindow();
   createTray();
-  applyLaunchAtLogin(settings.get('launchAtLogin'));
+  applyLaunchAtLogin();
   registerShortcut(settings.get('globalShortcut'));
 
   pruneTimer = setInterval(() => {
@@ -56,7 +69,32 @@ function bootstrap() {
     }
   }, PRUNE_INTERVAL_MS);
 
+  scheduleUpdateChecks();
+
   app.on('activate', () => showWindow());
+}
+
+/** Background checks are opt-out; the manual button in settings always works. */
+function scheduleUpdateChecks() {
+  clearTimeout(updateStartupTimer);
+  clearInterval(updateTimer);
+  if (!settings.get('checkForUpdates')) return;
+
+  updateStartupTimer = setTimeout(() => runUpdateCheck(), UPDATE_STARTUP_DELAY_MS);
+  updateTimer = setInterval(() => runUpdateCheck(), UPDATE_INTERVAL_MS);
+}
+
+async function runUpdateCheck() {
+  lastUpdateCheck = await checkForUpdate({
+    currentVersion: app.getVersion(),
+    owner: REPO.owner,
+    repo: REPO.repo,
+    userAgent: 'ClipVault/' + app.getVersion()
+  });
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('update:status', lastUpdateCheck);
+  }
+  return lastUpdateCheck;
 }
 
 function createWindow() {
@@ -82,8 +120,7 @@ function createWindow() {
   mainWindow.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
 
   mainWindow.once('ready-to-show', () => {
-    const startHidden = settings.get('launchAtLogin') && app.getLoginItemSettings().wasOpenedAtLogin;
-    if (!startHidden) mainWindow.show();
+    if (!startHidden()) mainWindow.show();
   });
 
   mainWindow.on('close', (event) => {
@@ -186,9 +223,30 @@ function registerShortcut(accelerator) {
   }
 }
 
-function applyLaunchAtLogin(enabled) {
-  if (!app.isPackaged) return;
-  app.setLoginItemSettings({ openAtLogin: Boolean(enabled), openAsHidden: true });
+/** Only a packaged build has a stable executable path worth registering. */
+function applyLaunchAtLogin() {
+  if (!app.isPackaged) return null;
+  return applyAutostart({
+    enabled: settings.get('launchAtLogin'),
+    startMinimized: settings.get('startMinimized'),
+    execPath: process.execPath,
+    setLoginItem: (value) => app.setLoginItemSettings(value)
+  });
+}
+
+/** Decided once per launch, before the window is created. */
+function startHidden() {
+  let wasOpenedAtLogin = false;
+  try {
+    wasOpenedAtLogin = app.getLoginItemSettings().wasOpenedAtLogin;
+  } catch {
+    // Not supported on this platform; the --hidden flag still applies.
+  }
+  return shouldStartHidden({
+    argv: process.argv,
+    wasOpenedAtLogin,
+    startMinimized: settings.get('startMinimized')
+  });
 }
 
 function broadcastSettings() {
@@ -322,11 +380,14 @@ function registerIpc() {
     const next = settings.update(patch);
 
     if (next.pollInterval !== before.pollInterval) watcher.restart();
-    if (next.launchAtLogin !== before.launchAtLogin) applyLaunchAtLogin(next.launchAtLogin);
+    if (next.launchAtLogin !== before.launchAtLogin || next.startMinimized !== before.startMinimized) {
+      applyLaunchAtLogin();
+    }
     if (next.globalShortcut !== before.globalShortcut) registerShortcut(next.globalShortcut);
     if (next.retention !== before.retention || next.maxItems !== before.maxItems) {
       store.prune(settings.retentionMs, next.maxItems);
     }
+    if (next.checkForUpdates !== before.checkForUpdates) scheduleUpdateChecks();
     return { ...next, paused: watcher.paused };
   });
 
@@ -337,6 +398,19 @@ function registerIpc() {
   });
 
   ipcMain.handle('data:open', () => shell.openPath(app.getPath('userData')));
+
+  ipcMain.handle('update:check', () => runUpdateCheck());
+  ipcMain.handle('update:last', () => lastUpdateCheck);
+
+  ipcMain.handle('update:download', () => {
+    // Only ever opens the release page of the configured repository.
+    const target = lastUpdateCheck && lastUpdateCheck.url
+      ? lastUpdateCheck.url
+      : `https://github.com/${REPO.owner}/${REPO.repo}/releases/latest`;
+    if (!/^https:\/\/github\.com\//.test(target)) return false;
+    shell.openExternal(target);
+    return true;
+  });
 
   ipcMain.on('window:minimize', () => mainWindow && mainWindow.minimize());
   ipcMain.on('window:hide', () => mainWindow && mainWindow.hide());
@@ -351,6 +425,8 @@ app.on('window-all-closed', (event) => {
 app.on('before-quit', () => {
   quitting = true;
   if (pruneTimer) clearInterval(pruneTimer);
+  if (updateTimer) clearInterval(updateTimer);
+  if (updateStartupTimer) clearTimeout(updateStartupTimer);
   if (watcher) watcher.stop();
   if (store) store.flush();
 });
