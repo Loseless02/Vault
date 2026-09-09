@@ -6,6 +6,14 @@ All notable changes to ClipVault are recorded here. The format follows
 
 Section headings used: **Added**, **Changed**, **Fixed**, **Removed**, **Security**.
 
+## v2.0.0 - 2026-09-09
+
+### Other
+
+- Autostart fix 2 - now with new release ([`36908ff`](https://github.com/Loseless02/Vault/commit/36908ff61dce9d8209c0c3177a8fca741c53d819))
+
+_13 files changed, 756 insertions(+), 31 deletions(-)_
+
 ## v1.3.0 - 2026-09-08
 
 ### Other
