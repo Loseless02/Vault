@@ -4,7 +4,7 @@ const path = require('path');
 const fs = require('fs');
 const {
   app, BrowserWindow, Tray, Menu, ipcMain, clipboard, nativeImage,
-  globalShortcut, shell, nativeTheme, dialog
+  globalShortcut, shell, nativeTheme, dialog, screen
 } = require('electron');
 
 const { Settings } = require('./settings');
@@ -98,11 +98,13 @@ async function runUpdateCheck() {
 }
 
 function createWindow() {
+  // Sizes are in 100% pixels; a laptop at 150-200% has fewer of them, so fit the work area.
+  const area = screen.getPrimaryDisplay().workAreaSize;
   mainWindow = new BrowserWindow({
-    width: 460,
-    height: 640,
-    minWidth: 380,
-    minHeight: 420,
+    width: Math.min(460, area.width),
+    height: Math.min(640, area.height),
+    minWidth: Math.min(380, area.width),
+    minHeight: Math.min(420, area.height),
     show: false,
     frame: false,
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#14161a' : '#ffffff',
